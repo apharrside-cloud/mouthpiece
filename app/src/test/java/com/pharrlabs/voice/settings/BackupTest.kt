@@ -52,4 +52,9 @@ class BackupTest {
         val old = """{"app":"pharr-voice","version":1,"settings":{"model":{"t":"string","v":"base.en-q5_1"}}}"""
         assertEquals(mapOf<String, Any?>("model" to "base.en-q5_1"), Backup.decode(old, allowed))
     }
+
+    @Test fun rightCornerSettingIsIncludedInBackups() {
+        val settings = mapOf<String, Any?>("bubble_corner" to true, "bubble_corner_right" to true)
+        assertEquals(settings, Backup.decode(Backup.encode(settings), Prefs.BACKUP_KEYS))
+    }
 }

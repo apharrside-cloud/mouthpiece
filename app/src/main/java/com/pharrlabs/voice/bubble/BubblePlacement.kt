@@ -13,8 +13,9 @@ object BubblePlacement {
         offX: Int = 0, offY: Int = 0, corner: Boolean = false,
     ): Pos {
         if (corner) {
-            // Fixed spot in the bottom-left corner of the display (by the navigation bar), whatever the field does.
-            return clamp(Pos(margin + offX, screen.bottom - size - margin + offY), screen, size, toScreenBottom = true)
+            // Fixed spot by the navigation bar, independent of the focused field.
+            val x = if (left) margin else screen.width - size - margin
+            return clamp(Pos(x + offX, screen.bottom - size - margin + offY), screen, size, toScreenBottom = true)
         }
         var y = field.top - size - margin
         if (y < screen.statusBar) y = field.top + margin // field touches the top: sit inside it

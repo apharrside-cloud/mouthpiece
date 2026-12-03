@@ -362,7 +362,8 @@ class BubbleService : AccessibilityService() {
         val field = Rect().also { node.getBoundsInScreen(it) }
         val margin = (6 * resources.displayMetrics.density).toInt()
         return BubblePlacement.place(
-            FieldBox(field.left, field.top, field.right), screenBox(), bubbleSizePx(), margin, prefs.bubbleLeft,
+            FieldBox(field.left, field.top, field.right), screenBox(), bubbleSizePx(), margin,
+            if (prefs.bubbleCorner) !prefs.bubbleCornerRight else prefs.bubbleLeft,
             if (withOffset) prefs.bubbleOffsetX else 0, if (withOffset) prefs.bubbleOffsetY else 0, prefs.bubbleCorner,
         )
     }

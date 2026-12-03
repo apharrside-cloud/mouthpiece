@@ -31,25 +31,36 @@ class BubblePlacementTest {
 
     @Test fun cornerSitsAtTheBottomLeftOfTheScreenNotTheField() {
         val s = Screen(width = 1344, statusBar = 100, keyboardTop = 1500, bottom = 2992)
-        val a = BubblePlacement.place(field, s, size, margin, left = false, corner = true)
-        val b = BubblePlacement.place(FieldBox(300, 400, 900), s, size, margin, left = false, corner = true)
+        val a = BubblePlacement.place(field, s, size, margin, left = true, corner = true)
+        val b = BubblePlacement.place(FieldBox(300, 400, 900), s, size, margin, left = true, corner = true)
         assertEquals(Pos(16, 2992 - 150 - 16), a)
         assertEquals(a, b)
     }
 
-    @Test fun cornerIgnoresTheLeftRightChoiceAndNoKeyboard() {
+    @Test fun bothCornersWorkWithoutKeyboard() {
         val s = Screen(width = 1344, statusBar = 100, keyboardTop = 2992, bottom = 2992)
-        assertEquals(
-            BubblePlacement.place(field, s, size, margin, left = true, corner = true),
-            BubblePlacement.place(field, s, size, margin, left = false, corner = true),
-        )
+        assertEquals(Pos(16, 2992 - 150 - 16), BubblePlacement.place(field, s, size, margin, left = true, corner = true))
+        assertEquals(Pos(1344 - 150 - 16, 2992 - 150 - 16), BubblePlacement.place(field, s, size, margin, left = false, corner = true))
     }
 
     @Test fun cornerOffsetStaysOnScreenAndBelowKeyboardIsAllowed() {
         val s = Screen(width = 1344, statusBar = 100, keyboardTop = 1500, bottom = 2992)
-        val p = BubblePlacement.place(field, s, size, margin, left = false, offX = -50, offY = 5000, corner = true)
+        val p = BubblePlacement.place(field, s, size, margin, left = true, offX = -50, offY = 5000, corner = true)
         assertEquals(2992 - 150, p.y)
         assertEquals(0, p.x)
+    }
+
+    @Test fun rightCornerSitsAtBottomRightRegardlessOfFieldOrKeyboard() {
+        val s = Screen(width = 1344, statusBar = 100, keyboardTop = 1500, bottom = 2992)
+        val p = BubblePlacement.place(field, s, size, margin, left = false, corner = true)
+        assertEquals(Pos(1344 - 150 - 16, 2992 - 150 - 16), p)
+        assertEquals(p, BubblePlacement.place(FieldBox(300, 400, 900), s, size, margin, left = false, corner = true))
+    }
+
+    @Test fun rightCornerDragOffsetClampsToScreen() {
+        val s = Screen(width = 1344, statusBar = 100, keyboardTop = 1500, bottom = 2992)
+        val p = BubblePlacement.place(field, s, size, margin, left = false, offX = 5000, offY = 5000, corner = true)
+        assertEquals(Pos(1344 - 150, 2992 - 150), p)
     }
 
     @Test fun normalClampStillStopsAtTheKeyboard() {

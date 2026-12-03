@@ -717,7 +717,8 @@ class SettingsActivity : Activity() {
         card("Position") {
             choice("Right of the field", !prefs.bubbleCorner && !prefs.bubbleLeft) { setPosition(left = false, corner = false) }
             choice("Left of the field", !prefs.bubbleCorner && prefs.bubbleLeft) { setPosition(left = true, corner = false) }
-            choice("Bottom-left corner (by the navigation bar)", prefs.bubbleCorner) { setPosition(left = prefs.bubbleLeft, corner = true) }
+            choice("Bottom-left corner (by the navigation bar)", prefs.bubbleCorner && !prefs.bubbleCornerRight) { setPosition(left = prefs.bubbleLeft, corner = true, cornerRight = false) }
+            choice("Bottom-right corner (by the navigation bar)", prefs.bubbleCorner && prefs.bubbleCornerRight) { setPosition(left = prefs.bubbleLeft, corner = true, cornerRight = true) }
             text("You can also drag the bubble anywhere; it remembers where you put it.")
             if (prefs.bubbleOffsetX != 0 || prefs.bubbleOffsetY != 0) {
                 button("Reset dragged position") { prefs.bubbleOffsetX = 0; prefs.bubbleOffsetY = 0; render() }
@@ -725,8 +726,8 @@ class SettingsActivity : Activity() {
         }
     }
 
-    private fun setPosition(left: Boolean, corner: Boolean) {
-        prefs.bubbleLeft = left; prefs.bubbleCorner = corner
+    private fun setPosition(left: Boolean, corner: Boolean, cornerRight: Boolean = false) {
+        prefs.bubbleLeft = left; prefs.bubbleCorner = corner; prefs.bubbleCornerRight = cornerRight
         prefs.bubbleOffsetX = 0; prefs.bubbleOffsetY = 0
         render()
     }

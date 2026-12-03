@@ -97,6 +97,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("bubble_corner", false)
         set(v) = sp.edit().putBoolean("bubble_corner", v).apply()
 
+    /** Corner defaults to left for existing installations and older backups. */
+    var bubbleCornerRight: Boolean
+        get() = sp.getBoolean("bubble_corner_right", false)
+        set(v) = sp.edit().putBoolean("bubble_corner_right", v).apply()
+
     /** Default closing-period behavior; individual apps can override it. */
     var periodMode: PeriodMode
         get() = runCatching { PeriodMode.valueOf(sp.getString("period_mode", null) ?: "Auto") }.getOrDefault(PeriodMode.Auto)
@@ -226,7 +231,10 @@ class Prefs(context: Context) {
     fun importBackup(json: String): Int? {
         val data = Backup.decode(json, BACKUP_KEYS) ?: return null
         val e = sp.edit()
+        if ("bubble_corner" in data && "bubble_corner_right" !in data) e.remove("bubble_corner_right")
         data.forEach { (k, v) ->
+            // A malformed backup must not store a non-Boolean in this Boolean preference.
+            if (k == "bubble_corner_right" && v !is Boolean) return@forEach
             when (v) {
                 is String -> e.putString(k, v)
                 is Int -> e.putInt(k, v)
@@ -242,7 +250,7 @@ class Prefs(context: Context) {
 
     companion object {
         val BACKUP_KEYS = setOf(
-            "model", "bubble_size", "bubble_shape", "bubble_icon", "bubble_color", "bubble_left", "bubble_corner", "period_mode", "smart_edit", "voice_edit", "interaction", "auto_stop_ms",
+            "model", "bubble_size", "bubble_shape", "bubble_icon", "bubble_color", "bubble_left", "bubble_corner", "bubble_corner_right", "period_mode", "smart_edit", "voice_edit", "interaction", "auto_stop_ms",
             "streaming", "live_caption", "undo_chip", "bubble_off_x", "bubble_off_y", "idle_opacity", "hidden_apps",
             "auto_learn", "format_numbers", "update_check", "update_notifications", "theme_mode", "default_style", "app_rules", "dictionary", "dictionary_seeded", "history_enabled",
         )
