@@ -35,6 +35,8 @@ object Backup {
         val result = linkedMapOf<String, Any?>()
         for (k in settings.keys()) {
             if (k !in allowedKeys) continue
+            // Keep malformed history entries distinguishable from absent legacy keys.
+            if (k == "history_enabled") result[k] = null
             val e = settings.optJSONObject(k) ?: continue
             val value: Any? = runCatching {
                 when (e.getString("t")) {

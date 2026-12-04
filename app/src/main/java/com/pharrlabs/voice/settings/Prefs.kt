@@ -17,6 +17,22 @@ import org.json.JSONObject
 class Prefs(context: Context) {
     private val sp = context.applicationContext.getSharedPreferences("pharr_voice", Context.MODE_PRIVATE)
 
+    init {
+        // Decide before this instance writes any other preference, and persist the decision
+        // so future updates and exports do not reinterpret the installation.
+        synchronized(Prefs::class.java) {
+            if (!sp.contains("history_enabled")) {
+                val times = runCatching {
+                    context.packageManager.getPackageInfo(context.packageName, 0)
+                }.getOrNull()
+                val enabled = HistoryDefault.enabled(
+                    sp.all.isNotEmpty(), times?.firstInstallTime ?: 0L, times?.lastUpdateTime ?: 0L
+                )
+                sp.edit().putBoolean("history_enabled", enabled).apply()
+            }
+        }
+    }
+
     var modelName: String
         get() = sp.getString("model", DEFAULT_MODEL) ?: DEFAULT_MODEL
         set(v) = sp.edit().putString("model", v).apply()
@@ -231,8 +247,11 @@ class Prefs(context: Context) {
     fun importBackup(json: String): Int? {
         val data = Backup.decode(json, BACKUP_KEYS) ?: return null
         val e = sp.edit()
+        HistoryDefault.backupEnabled(data)?.let { e.putBoolean("history_enabled", it) }
         if ("bubble_corner" in data && "bubble_corner_right" !in data) e.remove("bubble_corner_right")
         data.forEach { (k, v) ->
+            // History was handled above, including its legacy default and malformed values.
+            if (k == "history_enabled") return@forEach
             // A malformed backup must not store a non-Boolean in this Boolean preference.
             if (k == "bubble_corner_right" && v !is Boolean) return@forEach
             when (v) {

@@ -14,7 +14,9 @@ sealed interface GestureEvent {
 
 /**
  * Turns raw touch input on the bubble into tap, press-and-hold (push-to-talk) and drag. A quick press is a tap,
- * holding still past [holdMs] is a hold, and moving more than [slopPx] before that is a drag. Time and
+ * holding past [holdMs] is a hold, and moving more than [slopPx] before that is a drag when
+ * [dragEnabled]. When dragging is disabled, movement beyond slop cancels a pending tap or hold. Configuration applies to
+ * the whole gesture, allowing an active drag to finish if settings change. Time and
  * coordinates are passed in so the rules are unit-testable.
  */
 class BubbleGesture(
@@ -22,6 +24,7 @@ class BubbleGesture(
     private val slopPx: Float,
     private val holdEnabled: Boolean = true,
     private val tapEnabled: Boolean = true,
+    private val dragEnabled: Boolean = true,
 ) {
     private enum class Phase { Idle, Pressed, Holding, Dragging }
 
@@ -40,8 +43,13 @@ class BubbleGesture(
         val dy = y - y0
         return when (phase) {
             Phase.Pressed -> if (hypot(dx, dy) > slopPx) {
-                phase = Phase.Dragging
-                listOf(GestureEvent.DragStart, GestureEvent.DragMove(dx, dy))
+                if (dragEnabled) {
+                    phase = Phase.Dragging
+                    listOf(GestureEvent.DragStart, GestureEvent.DragMove(dx, dy))
+                } else {
+                    phase = Phase.Idle
+                    emptyList()
+                }
             } else emptyList()
             Phase.Dragging -> listOf(GestureEvent.DragMove(dx, dy))
             else -> emptyList() // finger drift while holding is not a drag

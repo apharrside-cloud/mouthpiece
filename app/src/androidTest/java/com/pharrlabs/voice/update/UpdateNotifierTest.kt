@@ -48,17 +48,26 @@ class UpdateNotifierTest {
             val update = UpdateInfo("99.0.0", "7", "")
             UpdateNotifier.record(context, update, notify = true)
             fun alert() = manager.activeNotifications.firstOrNull { it.id == 500 }
-            var notification = checkNotNull(alert()).notification
+            fun awaitAlert(present: Boolean): android.service.notification.StatusBarNotification? {
+                val deadline = android.os.SystemClock.elapsedRealtime() + 5000
+                do {
+                    val current = alert()
+                    if ((current != null) == present) return current
+                    android.os.SystemClock.sleep(50)
+                } while (android.os.SystemClock.elapsedRealtime() < deadline)
+                return alert()
+            }
+            var notification = checkNotNull(awaitAlert(true)).notification
             assertEquals("Mouthpiece 99.0.0 is available", notification.extras.getString(Notification.EXTRA_TITLE))
             assertEquals("99.0.0", prefs.updateNotifiedVersion)
 
             UpdateNotifier.cancel(context)
             UpdateNotifier.record(context, update, notify = true)
-            assertNull("Dismissing an alert does not cause repeat alerts", alert())
+            assertNull("Dismissing an alert does not cause repeat alerts", awaitAlert(false))
 
             val next = UpdateInfo("99.0.1", "7", "")
             UpdateNotifier.record(context, next, notify = true)
-            notification = checkNotNull(alert()).notification
+            notification = checkNotNull(awaitAlert(true)).notification
             notification.contentIntent.send()
             instrumentation.waitForIdleSync()
             automation.waitForIdle(500, 5000)
@@ -67,7 +76,7 @@ class UpdateNotifierTest {
 
             prefs.updateSkipped = next.version
             UpdateNotifier.record(context, next, notify = true)
-            assertNull("Skipped releases do not stay in notifications", alert())
+            assertNull("Skipped releases do not stay in notifications", awaitAlert(false))
 
             prefs.updateNotifications = false
             UpdateNotifier.record(context, UpdateInfo("99.0.2", "7", ""), notify = true)

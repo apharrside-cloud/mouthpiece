@@ -48,6 +48,7 @@ object FieldFilter {
     /** Hint of the "Try it here" box on the Home tab: the one field inside our own app that gets a bubble. */
     const val TRY_HINT = "Dictate here\u2026"
 
-    fun shouldShow(isEditable: Boolean, isPassword: Boolean, packageName: String, ownPackage: String, hint: String? = null): Boolean =
-        isEditable && !isPassword && (packageName != ownPackage || hint == TRY_HINT)
+    fun shouldShow(isEditable: Boolean, isPassword: Boolean, packageName: String, ownPackage: String, hint: String? = null, viewId: String? = null): Boolean =
+        isEditable && !isPassword && (packageName != ownPackage || hint == TRY_HINT ||
+            viewId == "$ownPackage:id/feedback_message" || viewId == "$ownPackage:id/feedback_contact")
 }

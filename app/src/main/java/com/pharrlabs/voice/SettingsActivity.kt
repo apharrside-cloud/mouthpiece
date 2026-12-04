@@ -719,8 +719,8 @@ class SettingsActivity : Activity() {
             choice("Left of the field", !prefs.bubbleCorner && prefs.bubbleLeft) { setPosition(left = true, corner = false) }
             choice("Bottom-left corner (by the navigation bar)", prefs.bubbleCorner && !prefs.bubbleCornerRight) { setPosition(left = prefs.bubbleLeft, corner = true, cornerRight = false) }
             choice("Bottom-right corner (by the navigation bar)", prefs.bubbleCorner && prefs.bubbleCornerRight) { setPosition(left = prefs.bubbleLeft, corner = true, cornerRight = true) }
-            text("You can also drag the bubble anywhere; it remembers where you put it.")
-            if (prefs.bubbleOffsetX != 0 || prefs.bubbleOffsetY != 0) {
+            text("Field positions can be dragged; choosing a position resets the drag offset. Corner positions stay locked. Use the Quick Settings tile or app controls to hide the bubble.")
+            if (!prefs.bubbleCorner && (prefs.bubbleOffsetX != 0 || prefs.bubbleOffsetY != 0)) {
                 button("Reset dragged position") { prefs.bubbleOffsetX = 0; prefs.bubbleOffsetY = 0; render() }
             }
         }
@@ -1041,8 +1041,8 @@ class SettingsActivity : Activity() {
             backgroundTintList = android.content.res.ColorStateList.valueOf(accent)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) }
         }
-        val message = field(kind.hint, true)
-        val contact = field("Email or phone (optional, only if you want a reply)", false)
+        val message = field(kind.hint, true).apply { id = R.id.feedback_message }
+        val contact = field("Email or phone (optional, only if you want a reply)", false).apply { id = R.id.feedback_contact }
         box.addView(message); box.addView(contact)
         val dialog = android.app.AlertDialog.Builder(this).setView(box).create()
         var sending = false

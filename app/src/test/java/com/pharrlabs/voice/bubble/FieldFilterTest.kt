@@ -30,6 +30,17 @@ class FieldFilterTest {
     @Test fun tryHintInAnotherAppDoesNotMatter() =
         assertTrue(FieldFilter.shouldShow(true, false, "com.android.chrome", own, FieldFilter.TRY_HINT))
 
+    @Test fun feedbackFieldsShowInsideOwnApp() {
+        assertTrue(FieldFilter.shouldShow(true, false, own, own, viewId = "$own:id/feedback_message"))
+        assertTrue(FieldFilter.shouldShow(true, false, own, own, viewId = "$own:id/feedback_contact"))
+    }
+
+    @Test fun feedbackFieldsStillRequireEditableNonPasswordNodes() {
+        assertFalse(FieldFilter.shouldShow(true, true, own, own, viewId = "$own:id/feedback_message"))
+        assertFalse(FieldFilter.shouldShow(false, false, own, own, viewId = "$own:id/feedback_contact"))
+        assertFalse(FieldFilter.shouldShow(true, false, own, own, viewId = "other.app:id/feedback_message"))
+    }
+
     @Test fun tryFieldPasswordStillHidden() =
         assertFalse(FieldFilter.shouldShow(true, true, own, own, FieldFilter.TRY_HINT))
 }

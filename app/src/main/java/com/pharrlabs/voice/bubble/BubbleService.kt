@@ -52,9 +52,25 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
+internal data class FocusCandidate<T>(
+    val node: T,
+    val pkg: String?,
+    val editable: Boolean,
+    val password: Boolean,
+    val hint: String? = null,
+    val viewId: String? = null,
+)
+
+internal fun <T> selectInjectionDestination(current: FocusCandidate<T>?, focusedPkg: String?, ownPackage: String): T? {
+    if (current == null || focusedPkg == null || current.pkg != focusedPkg) return null
+    return current.node.takeIf {
+        FieldFilter.shouldShow(current.editable, current.password, focusedPkg, ownPackage, current.hint, current.viewId)
+    }
+}
+
 /**
  * Shows a mic bubble over editable fields. Tap to start dictating, tap again to stop; the speech is
- * transcribed on-device, cleaned up and typed into the field that was focused when recording began.
+ * transcribed on-device, cleaned up and typed into the currently focused eligible field.
  */
 class BubbleService : AccessibilityService() {
     private val tag = "PharrVoice"
@@ -275,7 +291,7 @@ class BubbleService : AccessibilityService() {
     private fun evaluateFocus() {
         val node = pendingNode ?: return
         pendingNode = null
-        val show = FieldFilter.shouldShow(node.isEditable, node.isPassword, pendingPkg, packageName, node.hintText?.toString()) &&
+        val show = FieldFilter.shouldShow(node.isEditable, node.isPassword, pendingPkg, packageName, node.hintText?.toString(), node.viewIdResourceName) &&
             pendingPkg !in prefs.hiddenApps && prefs.bubbleActive()
         if (BuildConfig.DEBUG) Log.v(tag, "node cls=${node.className} id=${node.viewIdResourceName} focused=${node.isFocused} " +
             "text='${node.text}' hint='${node.hintText}' showingHint=${node.isShowingHintText} sel=${node.textSelectionStart}..${node.textSelectionEnd} desc='${node.contentDescription}'")
@@ -386,7 +402,7 @@ class BubbleService : AccessibilityService() {
         val view = bubble ?: return
         when (event) {
             GestureEvent.DragStart -> {
-                if (machine.state != BubbleState.Idle) return
+                if (machine.state != BubbleState.Idle || prefs.bubbleCorner) return
                 dragging = true
                 dragStart = Pos(lastX, lastY)
                 chip.hide()
@@ -540,6 +556,8 @@ class BubbleService : AccessibilityService() {
             slopPx = 8 * d,
             holdEnabled = mode != Prefs.Interaction.TapOnly,
             tapEnabled = mode != Prefs.Interaction.HoldOnly,
+            // Snapshot for this touch: an in-flight drag still gets its DragEnd.
+            dragEnabled = !prefs.bubbleCorner,
         )
     }
 
@@ -597,21 +615,21 @@ class BubbleService : AccessibilityService() {
         rawOverride: String? = null,
         streamed: StreamingSession? = null,
     ) {
-        val target = focusedNode
+        val originatingPkg = focusedPkg
         pipelineJob = scope.launch {
             val wake = (getSystemService(POWER_SERVICE) as android.os.PowerManager)
                 .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "mouthpiece:transcribe")
             // Keeps the CPU running for a long transcription after the screen turns off; times out as a safety net.
             wake.acquire(15 * 60_000L)
-            try { runPipelineBody(target, source, rawOverride, streamed) } finally { if (wake.isHeld) wake.release() }
+            try { runPipelineBody(source, rawOverride, streamed, originatingPkg) } finally { if (wake.isHeld) wake.release() }
         }
     }
 
     private suspend fun runPipelineBody(
-        target: AccessibilityNodeInfo?,
         source: suspend () -> ShortArray,
         rawOverride: String?,
         streamed: StreamingSession?,
+        originatingPkg: String?,
     ) {
         run {
             // Streaming already holds its engine; preferences can change while a recording is active.
@@ -656,22 +674,26 @@ class BubbleService : AccessibilityService() {
 
             // The field that has input focus NOW wins over the one the bubble first anchored to
             // (apps like Gmail move focus between subject and body without a clean focus event).
-            val live = findInputFocus()?.takeIf { it.isEditable && !it.isPassword && it.packageName == focusedPkg }
-            val dest = live ?: target
+            val currentFocus = findInputFocus()
+            fun candidate(node: AccessibilityNodeInfo?) = node?.let {
+                FocusCandidate(it, it.packageName?.toString(), it.isEditable, it.isPassword, it.hintText?.toString(), it.viewIdResourceName)
+            }
+            // Missing focus is not proof that the old target is still safe.
+            val dest = selectInjectionDestination(candidate(currentFocus), originatingPkg, packageName)
             val kind = fieldKind(dest)
             if (prefs.voiceEdit) {
                 val cmd = VoiceEdit.standalone(raw)
-                if (cmd != null && applyVoiceEdit(cmd, dest)) {
+                if (cmd != null && applyVoiceEdit(cmd, dest, originatingPkg)) {
                     chip.hide()
                     machine.onInjected()
                     bubble?.setState(machine.state)
                     return
                 }
             }
-            val appPeriod = prefs.appRules().ruleFor(focusedPkg.orEmpty()).period
+            val appPeriod = prefs.appRules().ruleFor(originatingPkg.orEmpty()).period
             val period = if (appPeriod != PeriodMode.Auto) appPeriod else prefs.periodMode
-            val text = Cleaner.clean(raw, prefs.dictionary().get(), singleLine = kind == FieldKind.Short, period = period, smartEdit = prefs.smartEdit, style = prefs.styleFor(focusedPkg.orEmpty()), formatNumbers = prefs.formatNumbers, voiceEdit = prefs.voiceEdit, format = fieldFormat(dest))
-            Log.i(tag, "raw='$raw' cleaned='$text' kind=$kind period=$period style=${prefs.styleFor(focusedPkg.orEmpty())}")
+            val text = Cleaner.clean(raw, prefs.dictionary().get(), singleLine = kind == FieldKind.Short, period = period, smartEdit = prefs.smartEdit, style = prefs.styleFor(originatingPkg.orEmpty()), formatNumbers = prefs.formatNumbers, voiceEdit = prefs.voiceEdit, format = fieldFormat(dest))
+            Log.i(tag, "raw='$raw' cleaned='$text' kind=$kind period=$period style=${prefs.styleFor(originatingPkg.orEmpty())}")
             chip.hide()
             if (text.isEmpty()) {
                 machine.onInjected()
@@ -695,17 +717,17 @@ class BubbleService : AccessibilityService() {
             machine.onInjected()
             bubble?.setState(machine.state)
             injector.lastInsert?.let {
-                recentInsert = RecentInsert(focusedPkg.orEmpty(), it.piece, System.currentTimeMillis())
+                recentInsert = RecentInsert(originatingPkg.orEmpty(), it.piece, System.currentTimeMillis())
                 if (prefs.undoChip) offerUndo(it)
             }
             if (prefs.historyEnabled) {
-                prefs.history().add(HistoryEntry(System.currentTimeMillis(), focusedPkg.orEmpty(), raw, text, result.name,
+                prefs.history().add(HistoryEntry(System.currentTimeMillis(), originatingPkg.orEmpty(), raw, text, result.name,
                     recordingMs = recordingMs,
                     processingMs = if (rawOverride == null) android.os.SystemClock.elapsedRealtime() - processingStarted else null,
                     modelName = transcriptionModel))
             }
             if (prefs.autoLearn) main.postDelayed({
-                val n = findInputFocus() ?: return@postDelayed
+                val n = findInputFocus()?.takeIf { originatingPkg != null && it.packageName?.toString() == originatingPkg } ?: return@postDelayed
                 learner.start(baseline = n.text?.toString().orEmpty(), inserted = text)
             }, 700)
         }
@@ -719,8 +741,8 @@ class BubbleService : AccessibilityService() {
      * Runs a spoken edit command on the previous dictation. Returns false when the utterance should be typed as
      * ordinary text instead (a "replace" whose target is not in the last dictation).
      */
-    private fun applyVoiceEdit(cmd: VoiceEdit.Command, dest: AccessibilityNodeInfo?): Boolean {
-        val recent = recentInsert?.takeIf { it.pkg == focusedPkg && System.currentTimeMillis() - it.at < 5 * 60_000L }
+    private fun applyVoiceEdit(cmd: VoiceEdit.Command, dest: AccessibilityNodeInfo?, originatingPkg: String?): Boolean {
+        val recent = recentInsert?.takeIf { it.pkg == originatingPkg && System.currentTimeMillis() - it.at < 5 * 60_000L }
         if (recent == null || !VoiceEdit.applies(cmd, recent.piece)) {
             if (cmd is VoiceEdit.Command.Replace) return false
             Toast.makeText(this, "Nothing to change yet", Toast.LENGTH_SHORT).show()

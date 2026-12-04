@@ -40,6 +40,26 @@ class BackupTest {
         assertEquals(mapOf<String, Any?>("model" to "base.en-q5_1"), Backup.decode(json, allowed))
     }
 
+    @Test fun malformedRawHistoryEntryDoesNotBecomeLegacyDefault() {
+        val entries = listOf(
+            """{"t":"bool","v":"false"}""",
+            """{"t":"bool"}""",
+            """{"t":"unknown","v":false}""",
+            "null",
+            "42",
+        )
+        for (entry in entries) {
+            val json = """{"app":"mouthpiece","version":1,"settings":{"history_enabled":$entry}}"""
+            val decoded = Backup.decode(json, setOf("history_enabled"))!!
+            assertNull("Malformed entry $entry must preserve the current choice", HistoryDefault.backupEnabled(decoded))
+        }
+    }
+
+    @Test fun absentHistoryEntryGetsLegacyDefaultAfterDecode() {
+        val json = """{"app":"mouthpiece","version":1,"settings":{}}"""
+        assertEquals(true, HistoryDefault.backupEnabled(Backup.decode(json, setOf("history_enabled"))!!))
+    }
+
     @Test fun nullValuesSkippedOnEncode() {
         assertEquals(mapOf<String, Any?>("model" to "m"), Backup.decode(Backup.encode(mapOf("model" to "m", "bubble_size" to null)), allowed))
     }

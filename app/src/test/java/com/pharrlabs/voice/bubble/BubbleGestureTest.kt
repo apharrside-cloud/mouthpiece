@@ -28,6 +28,57 @@ class BubbleGestureTest {
         assertEquals(emptyList<GestureEvent>(), g.tick(500))
     }
 
+    @Test fun lockedSwipeCancelsPendingHoldEvenAfterReturningToOrigin() {
+        val locked = BubbleGesture(slopPx = 20f, dragEnabled = false)
+        locked.down(0, 0f, 0f)
+        assertEquals(emptyList<GestureEvent>(), locked.move(50, 21f, 0f))
+        assertEquals(emptyList<GestureEvent>(), locked.move(100, 0f, 0f))
+        assertEquals(emptyList<GestureEvent>(), locked.tick(350))
+        assertEquals(emptyList<GestureEvent>(), locked.up(400))
+    }
+
+    @Test fun lockedJitterAtSlopRemainsTap() {
+        val locked = BubbleGesture(holdMs = 350, slopPx = 20f, dragEnabled = false)
+        locked.down(0, 0f, 0f)
+        assertEquals(emptyList<GestureEvent>(), locked.move(50, 12f, 16f))
+        assertEquals(listOf(GestureEvent.Tap), locked.up(100))
+    }
+
+    @Test fun lockedJitterStillAllowsHold() {
+        val locked = BubbleGesture(slopPx = 20f, dragEnabled = false)
+        locked.down(0, 0f, 0f)
+        assertEquals(emptyList<GestureEvent>(), locked.move(50, 5f, 5f))
+        assertEquals(listOf(GestureEvent.HoldStart), locked.tick(350))
+        assertEquals(emptyList<GestureEvent>(), locked.move(400, 200f, 200f))
+        assertEquals(listOf(GestureEvent.HoldEnd), locked.up(500))
+    }
+
+    @Test fun lockedMovementRespectsHoldOnlyMode() {
+        val locked = BubbleGesture(slopPx = 20f, tapEnabled = false, dragEnabled = false)
+        locked.down(0, 0f, 0f)
+        locked.move(50, 100f, 0f)
+        assertEquals(emptyList<GestureEvent>(), locked.up(100))
+    }
+
+    @Test fun lockedSwipeCancelsTapOnlyMode() {
+        val locked = BubbleGesture(slopPx = 20f, holdEnabled = false, dragEnabled = false)
+        locked.down(0, 0f, 0f)
+        locked.move(50, 100f, 0f)
+        assertEquals(emptyList<GestureEvent>(), locked.tick(500))
+        assertEquals(emptyList<GestureEvent>(), locked.up(600))
+    }
+
+    @Test fun activeDragCompletesWhenNextGestureIsLocked() {
+        val active = BubbleGesture(slopPx = 20f, dragEnabled = true)
+        active.down(0, 0f, 0f)
+        assertEquals(listOf(GestureEvent.DragStart, GestureEvent.DragMove(50f, 0f)), active.move(50, 50f, 0f))
+        val next = BubbleGesture(slopPx = 20f, dragEnabled = false)
+        assertEquals(listOf(GestureEvent.DragEnd), active.up(100))
+        next.down(200, 0f, 0f)
+        assertEquals(emptyList<GestureEvent>(), next.move(250, 50f, 0f))
+        assertEquals(emptyList<GestureEvent>(), next.up(300))
+    }
+
     @Test fun movingBeyondSlopStartsDrag() {
         g.down(0, 100f, 100f)
         assertEquals(listOf(GestureEvent.DragStart, GestureEvent.DragMove(30f, 0f)), g.move(50, 130f, 100f))
