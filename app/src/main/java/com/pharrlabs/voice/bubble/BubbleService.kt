@@ -69,7 +69,7 @@ internal fun <T> selectInjectionDestination(current: FocusCandidate<T>?, focused
 }
 
 /**
- * Shows a mic bubble over editable fields. Tap to start dictating, tap again to stop; the speech is
+ * Shows a mic bubble over editable fields while the on-screen keyboard is open. Tap to start dictating, tap again to stop; the speech is
  * transcribed on-device, cleaned up and typed into the currently focused eligible field.
  */
 class BubbleService : AccessibilityService() {
@@ -292,7 +292,7 @@ class BubbleService : AccessibilityService() {
         val node = pendingNode ?: return
         pendingNode = null
         val show = FieldFilter.shouldShow(node.isEditable, node.isPassword, pendingPkg, packageName, node.hintText?.toString(), node.viewIdResourceName) &&
-            pendingPkg !in prefs.hiddenApps && prefs.bubbleActive()
+            pendingPkg !in prefs.hiddenApps && prefs.bubbleActive() && keyboardOpen()
         if (BuildConfig.DEBUG) Log.v(tag, "node cls=${node.className} id=${node.viewIdResourceName} focused=${node.isFocused} " +
             "text='${node.text}' hint='${node.hintText}' showingHint=${node.isShowingHintText} sel=${node.textSelectionStart}..${node.textSelectionEnd} desc='${node.contentDescription}'")
         Log.i(tag, "focus pkg=$pendingPkg editable=${node.isEditable} password=${node.isPassword} show=$show")
@@ -319,6 +319,15 @@ class BubbleService : AccessibilityService() {
 
     /** Re-anchors, hiding only if the field is still gone on a second look (the keyboard opening flaps it briefly). */
     private fun validateAndAnchor(retry: Boolean = true) {
+        if (!keyboardOpen()) {
+            if (retry) {
+                main.removeCallbacks(reanchor)
+                main.postDelayed({ validateAndAnchor(retry = false) }, 300)
+            } else {
+                hideBubble("keyboard closed")
+            }
+            return
+        }
         val node = focusedNode ?: return
         if (node.refresh() && node.isVisibleToUser) {
             anchor()
@@ -350,6 +359,8 @@ class BubbleService : AccessibilityService() {
 
     /** Puts the bubble at the top-right of the field, clamped to the screen and above the keyboard. */
     private fun bubbleSizePx() = (prefs.bubbleSizeDp * resources.displayMetrics.density).toInt()
+
+    private fun keyboardOpen() = windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
 
     private fun screenBox(): Screen {
         val d = resources.displayMetrics.density

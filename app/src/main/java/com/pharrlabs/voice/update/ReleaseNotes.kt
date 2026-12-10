@@ -7,6 +7,18 @@ object ReleaseNotes {
     const val LATEST_URL = "https://github.com/apharrside-cloud/mouthpiece/releases/latest"
 
     val releases = listOf(
+        ReleaseNote("0.6.3", listOf(
+            "The floating mic now appears only while the on-screen keyboard is open. It hides when you dismiss the keyboard, even if the cursor stays in the text field.",
+        )),
+        ReleaseNote("0.6.2", listOf(
+            "Bottom-corner bubble positions stay locked. You can still drag the bubble when it’s set beside the text field.",
+            "You can dictate into the Report a problem and Suggest a feature forms in Mouthpiece.",
+            "Dictation goes into the currently focused eligible field in the app where you started. If that app no longer has an eligible field in focus, Mouthpiece copies the text to your clipboard.",
+            "New installs start with Save history off. Existing installs keep their history setting.",
+        )),
+        ReleaseNote("0.6.1", listOf(
+            "Added a bottom-right position for the floating mic in Bubble settings.",
+        )),
         ReleaseNote("0.6.0", listOf(
             "New recommended speech model: Parakeet 0.6B. More accurate than Balanced at a similar speed, with punctuation built in. It is now the default for new installs.",
             "Fixed Medium and Large turbo producing garbled text. Both are now accurate, but they are slow: expect several times longer than your speech.",

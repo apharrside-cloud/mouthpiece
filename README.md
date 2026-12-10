@@ -1,7 +1,7 @@
 # Mouthpiece
 
-Free, private voice typing for Android. A floating bubble appears when you focus a text field in any app;
-tap it, talk, tap again, and the cleaned-up text is typed at your cursor. Speech is transcribed **on your phone**
+Free, private voice typing for Android. A floating bubble appears when the on-screen keyboard is open
+in an eligible text field. Tap it, talk, and tap again to type the cleaned-up text at your cursor. Speech is transcribed **on your phone**
 with [OpenAI Whisper](https://github.com/openai/whisper) running through whisper.cpp, so your voice never leaves the
 device and it works in airplane mode. No account, no ads, no subscription.
 
@@ -16,10 +16,10 @@ device and it works in airplane mode. No account, no ads, no subscription.
    - **Enable the service**: Accessibility, Installed apps, Mouthpiece, on.
    - **Download a speech model**: choose **Download & use** under Home > Speech models (32 MB to 575 MB, your choice), SHA-256 verified. The downloaded model is selected automatically. Everything after that is offline.
    - **Battery exemption** (recommended) so Android does not stop the service.
-3. Tap a text field in any app. An orange bubble appears next to it.
+3. Tap a text field to open the on-screen keyboard. The orange bubble appears and hides again when you dismiss the keyboard.
 
 Bubble colors: orange idle, teal listening, violet transcribing, crimson error (a toast gives the reason).
-The bubble never appears on password fields or inside Mouthpiece itself.
+Password fields and apps you exclude under Settings > Apps keep the bubble hidden. Within Mouthpiece, you can use the bubble in Try it here and the feedback forms.
 
 ## Using it
 - Open the top-left page menu to reach Home, Dictation, Bubble, Words, Apps, History and What’s new. Home shows which speech model is in use and which are downloaded. If no model is ready, tapping the bubble opens setup before recording.
@@ -31,7 +31,7 @@ The bubble never appears on password fields or inside Mouthpiece itself.
 - Spoken commands: "comma", "period", "question mark", "exclamation point", "colon", "semicolon", "new line", "new paragraph".
 - Styles per app (Standard, Casual, Formal, Literal) with built-in presets; override period and style per app in Settings > Apps, or hide the bubble there.
 - After each dictation an **Undo / Retry** chip appears for 6 s. If you fix a word afterwards, a chip offers to add it to your dictionary.
-- Drag the bubble anywhere; it remembers the spot. Size, opacity and position (beside the field or in either bottom corner) are in Settings > Bubble.
+- The bubble remembers where you drag it when it’s set beside the field. The bottom corners stay fixed. Change the position, size and opacity in Settings > Bubble.
 - Settings > History keeps 30 days of dictations on-device, grouped by date with compact Copy actions. Its summary shows words, dictations, average length and recording time, plus average recording duration and words per minute. Tap an entry for its full text and processing time. Timing includes pauses; older entries without timing are excluded from timing metrics. Deleting entries also updates the metrics. Expired entries are removed on access and by a daily Android cleanup job (which Android may defer). Audio is never saved. Settings > Home has Appearance (System/Light/Dark) and Export/Import for your dictionary, rules and preferences.
 - Home > Speech models shows average processing time for each model with saved measurements, including its sample count over the last 30 days. It measures the wait after recording stops through text insertion; dictation length and streaming affect the result. New entries remember which model transcribed them, so changing the selected model cannot mix averages. Older entries without a recorded model are excluded. Pausing History pauses collection; deleting or expiring entries updates the averages.
 - If a field refuses direct text entry, the text is pasted via the clipboard; if that fails too, it is left on the clipboard with a toast.

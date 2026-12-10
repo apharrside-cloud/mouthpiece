@@ -26,8 +26,8 @@ android {
         minSdk = 31
         targetSdk = 35
         // CI normally increments the latest tag; a newer default requests a specific release version.
-        versionCode = (project.findProperty("pvVersionCode") as String?)?.toInt() ?: 600
-        versionName = (project.findProperty("pvVersionName") as String?) ?: "0.6.0"
+        versionCode = (project.findProperty("pvVersionCode") as String?)?.toInt() ?: 603
+        versionName = (project.findProperty("pvVersionName") as String?) ?: "0.6.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild {
